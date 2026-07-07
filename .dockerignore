@@ -1,0 +1,10 @@
+.git
+.idea
+.vscode
+.golangci.yaml
+.editorconfig
+Makefile
+README.md
+
+# Ignore test files
+*_test.go

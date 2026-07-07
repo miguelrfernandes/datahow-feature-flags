@@ -1,4 +1,4 @@
-.PHONY: run test lint fmt
+.PHONY: run test lint fmt docker-build docker-run
 
 run:
 	go run .
@@ -11,3 +11,9 @@ lint:
 
 fmt:
 	gofmt -w .
+
+docker-build:
+	docker build -t datahow-feature-flags:latest .
+
+docker-run:
+	docker run -p 8080:8080 -e PORT=8080 datahow-feature-flags:latest
