@@ -4,8 +4,28 @@ A REST API for managing feature flags. Flags can be toggled globally or overridd
 
 ## Quick Start
 
+### Running locally
+
+Ensure you have Go 1.22+ installed.
+
 ```bash
+# Run the application
 make run
+
+# Run with custom port
+PORT=9090 make run
+```
+
+### Running with Docker
+
+You can run the application using Docker, which uses a multi-stage build to create a tiny, secure, scratch-based image.
+
+```bash
+# Build the image
+make docker-build
+
+# Run the container (binds to port 8080)
+make docker-run
 ```
 
 The server starts on port 8080 (override with `PORT` env var).
