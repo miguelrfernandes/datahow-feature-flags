@@ -12,100 +12,121 @@ func setup() *service.FlagService {
 	return service.NewFlagService(store.NewMemoryStore())
 }
 
-func TestCreate_Valid(t *testing.T) {
-	svc := setup()
-
-	flag, err := svc.Create(model.CreateFlagRequest{
-		Key:     "new-dashboard",
-		Name:    "New Dashboard",
-		Enabled: false,
-	})
-	if err != nil {
-		t.Fatalf("Create failed: %v", err)
+func TestCreate(t *testing.T) {
+	testCases := map[string]struct {
+		request     model.CreateFlagRequest
+		expectError bool
+	}{
+		"success: valid flag": {
+			request:     model.CreateFlagRequest{Key: "new-dashboard", Name: "New Dashboard", Enabled: false},
+			expectError: false,
+		},
+		"failure: empty key": {
+			request:     model.CreateFlagRequest{Key: "", Name: "No Key"},
+			expectError: true,
+		},
+		"failure: empty name": {
+			request:     model.CreateFlagRequest{Key: "valid-key", Name: ""},
+			expectError: true,
+		},
+		"failure: invalid key characters": {
+			request:     model.CreateFlagRequest{Key: "has spaces", Name: "Bad Key"},
+			expectError: true,
+		},
 	}
-	if flag.Key != "new-dashboard" {
-		t.Errorf("expected key 'new-dashboard', got %q", flag.Key)
-	}
-	if flag.Enabled {
-		t.Error("expected flag to be disabled")
-	}
-}
 
-func TestCreate_EmptyKey(t *testing.T) {
-	svc := setup()
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			// given
+			svc := setup()
 
-	_, err := svc.Create(model.CreateFlagRequest{
-		Key:  "",
-		Name: "No Key",
-	})
-	if err == nil {
-		t.Error("expected validation error for empty key")
-	}
-}
+			// when
+			flag, err := svc.Create(tc.request)
 
-func TestCreate_EmptyName(t *testing.T) {
-	svc := setup()
-
-	_, err := svc.Create(model.CreateFlagRequest{
-		Key:  "valid-key",
-		Name: "",
-	})
-	if err == nil {
-		t.Error("expected validation error for empty name")
-	}
-}
-
-func TestCreate_InvalidKeyChars(t *testing.T) {
-	svc := setup()
-
-	_, err := svc.Create(model.CreateFlagRequest{
-		Key:  "has spaces",
-		Name: "Bad Key",
-	})
-	if err == nil {
-		t.Error("expected validation error for invalid key characters")
+			// then
+			if tc.expectError {
+				if err == nil {
+					t.Error("expected error but got nil")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if flag.Key != tc.request.Key {
+				t.Errorf("expected key %q, got %q", tc.request.Key, flag.Key)
+			}
+		})
 	}
 }
 
 func TestCreate_Duplicate(t *testing.T) {
+	// given
 	svc := setup()
-
 	svc.Create(model.CreateFlagRequest{Key: "dup", Name: "Dup"})
+
+	// when
 	_, err := svc.Create(model.CreateFlagRequest{Key: "dup", Name: "Dup Again"})
+
+	// then
 	if err == nil {
 		t.Error("expected error for duplicate key")
 	}
 }
 
 func TestSetGlobal(t *testing.T) {
-	svc := setup()
-	svc.Create(model.CreateFlagRequest{Key: "toggle", Name: "Toggle", Enabled: false})
-
-	flag, err := svc.SetGlobal("toggle", true)
-	if err != nil {
-		t.Fatalf("SetGlobal failed: %v", err)
+	testCases := map[string]struct {
+		key         string
+		enabled     bool
+		expectError bool
+	}{
+		"success: enable existing flag": {
+			key: "toggle", enabled: true, expectError: false,
+		},
+		"failure: flag not found": {
+			key: "missing", enabled: true, expectError: true,
+		},
 	}
-	if !flag.Enabled {
-		t.Error("expected flag to be enabled")
-	}
-}
 
-func TestSetGlobal_NotFound(t *testing.T) {
-	svc := setup()
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			// given
+			svc := setup()
+			if tc.key == "toggle" {
+				svc.Create(model.CreateFlagRequest{Key: "toggle", Name: "Toggle", Enabled: false})
+			}
 
-	_, err := svc.SetGlobal("missing", true)
-	if err == nil {
-		t.Error("expected error for missing flag")
+			// when
+			flag, err := svc.SetGlobal(tc.key, tc.enabled)
+
+			// then
+			if tc.expectError {
+				if err == nil {
+					t.Error("expected error but got nil")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if flag.Enabled != tc.enabled {
+				t.Errorf("expected enabled=%v, got %v", tc.enabled, flag.Enabled)
+			}
+		})
 	}
 }
 
 func TestSetUserOverride(t *testing.T) {
+	// given
 	svc := setup()
 	svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: false})
 
+	// when
 	flag, err := svc.SetUserOverride("feat", "alice", true)
+
+	// then
 	if err != nil {
-		t.Fatalf("SetUserOverride failed: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
 	if !flag.UserOverrides["alice"] {
 		t.Error("expected alice override to be true")
@@ -113,75 +134,110 @@ func TestSetUserOverride(t *testing.T) {
 }
 
 func TestRemoveUserOverride(t *testing.T) {
+	// given
 	svc := setup()
 	svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: false})
 	svc.SetUserOverride("feat", "alice", true)
 
+	// when
 	flag, err := svc.RemoveUserOverride("feat", "alice")
+
+	// then
 	if err != nil {
-		t.Fatalf("RemoveUserOverride failed: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
 	if _, exists := flag.UserOverrides["alice"]; exists {
 		t.Error("expected alice override to be removed")
 	}
 }
 
-func TestEvaluate_GlobalOnly(t *testing.T) {
-	svc := setup()
-	svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: true})
+func TestEvaluate(t *testing.T) {
+	testCases := map[string]struct {
+		globalEnabled  bool
+		userOverride   *bool // nil means no override set
+		overrideUser   string
+		evaluateUser   string
+		expectEnabled  bool
+		expectReason   string
+		expectNotFound bool
+	}{
+		"global only: flag enabled, no override": {
+			globalEnabled: true,
+			evaluateUser:  "bob",
+			expectEnabled: true,
+			expectReason:  "global",
+		},
+		"global only: flag disabled, no override": {
+			globalEnabled: false,
+			evaluateUser:  "bob",
+			expectEnabled: false,
+			expectReason:  "global",
+		},
+		"user override takes precedence: global=true, user=false": {
+			globalEnabled: true,
+			userOverride:  boolPtr(false),
+			overrideUser:  "alice",
+			evaluateUser:  "alice",
+			expectEnabled: false,
+			expectReason:  "user_override",
+		},
+		"user override takes precedence: global=false, user=true": {
+			globalEnabled: false,
+			userOverride:  boolPtr(true),
+			overrideUser:  "alice",
+			evaluateUser:  "alice",
+			expectEnabled: true,
+			expectReason:  "user_override",
+		},
+		"user without override gets global state": {
+			globalEnabled: false,
+			userOverride:  boolPtr(true),
+			overrideUser:  "alice",
+			evaluateUser:  "bob",
+			expectEnabled: false,
+			expectReason:  "global",
+		},
+	}
 
-	result, err := svc.Evaluate("feat", "bob")
-	if err != nil {
-		t.Fatalf("Evaluate failed: %v", err)
-	}
-	if !result.Enabled {
-		t.Error("expected enabled=true from global state")
-	}
-	if result.Reason != "global" {
-		t.Errorf("expected reason 'global', got %q", result.Reason)
-	}
-}
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			// given
+			svc := setup()
+			svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: tc.globalEnabled})
+			if tc.userOverride != nil {
+				svc.SetUserOverride("feat", tc.overrideUser, *tc.userOverride)
+			}
 
-func TestEvaluate_UserOverrideTakesPrecedence(t *testing.T) {
-	svc := setup()
-	svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: true})
-	svc.SetUserOverride("feat", "alice", false)
+			// when
+			result, err := svc.Evaluate("feat", tc.evaluateUser)
 
-	result, err := svc.Evaluate("feat", "alice")
-	if err != nil {
-		t.Fatalf("Evaluate failed: %v", err)
-	}
-	if result.Enabled {
-		t.Error("expected enabled=false from user override")
-	}
-	if result.Reason != "user_override" {
-		t.Errorf("expected reason 'user_override', got %q", result.Reason)
-	}
-}
-
-func TestEvaluate_UserWithoutOverrideGetsGlobal(t *testing.T) {
-	svc := setup()
-	svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: false})
-	svc.SetUserOverride("feat", "alice", true)
-
-	// Bob has no override, should get global state (false)
-	result, err := svc.Evaluate("feat", "bob")
-	if err != nil {
-		t.Fatalf("Evaluate failed: %v", err)
-	}
-	if result.Enabled {
-		t.Error("expected enabled=false from global state for user without override")
-	}
-	if result.Reason != "global" {
-		t.Errorf("expected reason 'global', got %q", result.Reason)
+			// then
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if result.Enabled != tc.expectEnabled {
+				t.Errorf("expected enabled=%v, got %v", tc.expectEnabled, result.Enabled)
+			}
+			if result.Reason != tc.expectReason {
+				t.Errorf("expected reason %q, got %q", tc.expectReason, result.Reason)
+			}
+		})
 	}
 }
 
 func TestEvaluate_NotFound(t *testing.T) {
+	// given
 	svc := setup()
 
+	// when
 	_, err := svc.Evaluate("missing", "alice")
+
+	// then
 	if err == nil {
 		t.Error("expected error for missing flag")
 	}
+}
+
+func boolPtr(b bool) *bool {
+	return &b
 }
