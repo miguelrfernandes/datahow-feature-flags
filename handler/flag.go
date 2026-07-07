@@ -1,3 +1,4 @@
+// Package handler provides HTTP endpoints for managing feature flags.
 package handler
 
 import (
@@ -53,7 +54,7 @@ func (h *FlagHandler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 // List handles GET /flags
-func (h *FlagHandler) List(w http.ResponseWriter, r *http.Request) {
+func (h *FlagHandler) List(w http.ResponseWriter, _ *http.Request) {
 	flags := h.service.List()
 	writeJSON(w, http.StatusOK, flags)
 }
@@ -162,7 +163,9 @@ func (h *FlagHandler) Evaluate(w http.ResponseWriter, r *http.Request) {
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		http.Error(w, "failed to encode response", http.StatusInternalServerError)
+	}
 }
 
 // writeError writes a JSON error response.

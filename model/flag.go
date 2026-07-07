@@ -1,3 +1,4 @@
+// Package model defines the data types for feature flags.
 package model
 
 import (
@@ -45,7 +46,7 @@ func (r CreateFlagRequest) Validate() error {
 		return errors.New("name is required")
 	}
 	for _, c := range r.Key {
-		if !(unicode.IsLetter(c) || unicode.IsDigit(c) || c == '-' || c == '_') {
+		if !unicode.IsLetter(c) && !unicode.IsDigit(c) && c != '-' && c != '_' {
 			return errors.New("key must contain only letters, digits, hyphens, and underscores")
 		}
 	}

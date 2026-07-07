@@ -1,3 +1,4 @@
+// Package service contains the business logic for feature flag operations.
 package service
 
 import (

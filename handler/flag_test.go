@@ -26,9 +26,9 @@ func setupServer() *http.ServeMux {
 func doRequest(mux *http.ServeMux, method, path string, body any) *httptest.ResponseRecorder {
 	var buf bytes.Buffer
 	if body != nil {
-		json.NewEncoder(&buf).Encode(body)
+		_ = json.NewEncoder(&buf).Encode(body)
 	}
-	req := httptest.NewRequest(method, path, &buf)
+	req := httptest.NewRequest(method, path, &buf) //nolint:noctx // NewRequestWithContext requires go1.23
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
@@ -49,7 +49,7 @@ func TestCreateFlag(t *testing.T) {
 	}
 
 	var flag model.FeatureFlag
-	json.NewDecoder(w.Body).Decode(&flag)
+	_ = json.NewDecoder(w.Body).Decode(&flag)
 	if flag.Key != "new-dashboard" {
 		t.Errorf("expected key 'new-dashboard', got %q", flag.Key)
 	}
@@ -73,7 +73,7 @@ func TestCreateFlag_Duplicate(t *testing.T) {
 func TestCreateFlag_InvalidBody(t *testing.T) {
 	mux := setupServer()
 
-	req := httptest.NewRequest("POST", "/flags", bytes.NewBufferString("not json"))
+	req := httptest.NewRequest("POST", "/flags", bytes.NewBufferString("not json")) //nolint:noctx // NewRequestWithContext requires go1.23
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
@@ -96,7 +96,7 @@ func TestGetFlag(t *testing.T) {
 	}
 
 	var flag model.FeatureFlag
-	json.NewDecoder(w.Body).Decode(&flag)
+	_ = json.NewDecoder(w.Body).Decode(&flag)
 	if flag.Key != "feat" {
 		t.Errorf("expected key 'feat', got %q", flag.Key)
 	}
@@ -123,7 +123,7 @@ func TestListFlags(t *testing.T) {
 	}
 
 	var flags []model.FeatureFlag
-	json.NewDecoder(w.Body).Decode(&flags)
+	_ = json.NewDecoder(w.Body).Decode(&flags)
 	if len(flags) != 2 {
 		t.Errorf("expected 2 flags, got %d", len(flags))
 	}
@@ -142,7 +142,7 @@ func TestSetGlobal(t *testing.T) {
 	}
 
 	var flag model.FeatureFlag
-	json.NewDecoder(w.Body).Decode(&flag)
+	_ = json.NewDecoder(w.Body).Decode(&flag)
 	if !flag.Enabled {
 		t.Error("expected flag to be enabled")
 	}
@@ -170,7 +170,7 @@ func TestSetUserOverride(t *testing.T) {
 	}
 
 	var flag model.FeatureFlag
-	json.NewDecoder(w.Body).Decode(&flag)
+	_ = json.NewDecoder(w.Body).Decode(&flag)
 	if !flag.UserOverrides["alice"] {
 		t.Error("expected alice override to be true")
 	}
@@ -190,7 +190,7 @@ func TestRemoveUserOverride(t *testing.T) {
 	}
 
 	var flag model.FeatureFlag
-	json.NewDecoder(w.Body).Decode(&flag)
+	_ = json.NewDecoder(w.Body).Decode(&flag)
 	if _, exists := flag.UserOverrides["alice"]; exists {
 		t.Error("expected alice override to be removed")
 	}
@@ -209,7 +209,7 @@ func TestEvaluate_GlobalState(t *testing.T) {
 	}
 
 	var result model.EvaluationResult
-	json.NewDecoder(w.Body).Decode(&result)
+	_ = json.NewDecoder(w.Body).Decode(&result)
 	if !result.Enabled {
 		t.Error("expected enabled=true")
 	}
@@ -232,7 +232,7 @@ func TestEvaluate_UserOverride(t *testing.T) {
 	}
 
 	var result model.EvaluationResult
-	json.NewDecoder(w.Body).Decode(&result)
+	_ = json.NewDecoder(w.Body).Decode(&result)
 	if result.Enabled {
 		t.Error("expected enabled=false from user override")
 	}
@@ -265,7 +265,7 @@ func TestFullWorkflow(t *testing.T) {
 	// 2. Evaluate for alice: should be disabled (global)
 	w = doRequest(mux, "GET", "/flags/dark-mode/evaluate/alice", nil)
 	var result model.EvaluationResult
-	json.NewDecoder(w.Body).Decode(&result)
+	_ = json.NewDecoder(w.Body).Decode(&result)
 	if result.Enabled || result.Reason != "global" {
 		t.Errorf("Step 2: expected disabled/global, got enabled=%v reason=%s", result.Enabled, result.Reason)
 	}
@@ -275,14 +275,14 @@ func TestFullWorkflow(t *testing.T) {
 
 	// 4. Evaluate for alice: should be enabled (user_override)
 	w = doRequest(mux, "GET", "/flags/dark-mode/evaluate/alice", nil)
-	json.NewDecoder(w.Body).Decode(&result)
+	_ = json.NewDecoder(w.Body).Decode(&result)
 	if !result.Enabled || result.Reason != "user_override" {
 		t.Errorf("Step 4: expected enabled/user_override, got enabled=%v reason=%s", result.Enabled, result.Reason)
 	}
 
 	// 5. Evaluate for bob: should still be disabled (global)
 	w = doRequest(mux, "GET", "/flags/dark-mode/evaluate/bob", nil)
-	json.NewDecoder(w.Body).Decode(&result)
+	_ = json.NewDecoder(w.Body).Decode(&result)
 	if result.Enabled || result.Reason != "global" {
 		t.Errorf("Step 5: expected disabled/global, got enabled=%v reason=%s", result.Enabled, result.Reason)
 	}
@@ -292,14 +292,14 @@ func TestFullWorkflow(t *testing.T) {
 
 	// 7. Evaluate for bob: should now be enabled (global)
 	w = doRequest(mux, "GET", "/flags/dark-mode/evaluate/bob", nil)
-	json.NewDecoder(w.Body).Decode(&result)
+	_ = json.NewDecoder(w.Body).Decode(&result)
 	if !result.Enabled || result.Reason != "global" {
 		t.Errorf("Step 7: expected enabled/global, got enabled=%v reason=%s", result.Enabled, result.Reason)
 	}
 
 	// 8. Alice still gets user_override
 	w = doRequest(mux, "GET", "/flags/dark-mode/evaluate/alice", nil)
-	json.NewDecoder(w.Body).Decode(&result)
+	_ = json.NewDecoder(w.Body).Decode(&result)
 	if !result.Enabled || result.Reason != "user_override" {
 		t.Errorf("Step 8: expected enabled/user_override, got enabled=%v reason=%s", result.Enabled, result.Reason)
 	}
@@ -309,7 +309,7 @@ func TestFullWorkflow(t *testing.T) {
 
 	// 10. Alice now gets global state
 	w = doRequest(mux, "GET", "/flags/dark-mode/evaluate/alice", nil)
-	json.NewDecoder(w.Body).Decode(&result)
+	_ = json.NewDecoder(w.Body).Decode(&result)
 	if !result.Enabled || result.Reason != "global" {
 		t.Errorf("Step 10: expected enabled/global, got enabled=%v reason=%s", result.Enabled, result.Reason)
 	}

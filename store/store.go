@@ -1,3 +1,4 @@
+// Package store defines the persistence interface for feature flags and provides implementations.
 package store
 
 import (
@@ -6,6 +7,7 @@ import (
 	"github.com/miguelrfernandes/datahow-feature-flags/model"
 )
 
+// Sentinel errors returned by Store implementations.
 var (
 	ErrNotFound      = errors.New("feature flag not found")
 	ErrAlreadyExists = errors.New("feature flag already exists")

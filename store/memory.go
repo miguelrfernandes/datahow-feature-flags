@@ -19,6 +19,7 @@ func NewMemoryStore() *MemoryStore {
 	}
 }
 
+// Create persists a new feature flag. Returns ErrAlreadyExists if the key is taken.
 func (s *MemoryStore) Create(flag model.FeatureFlag) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -30,6 +31,7 @@ func (s *MemoryStore) Create(flag model.FeatureFlag) error {
 	return nil
 }
 
+// Get retrieves a feature flag by key. Returns ErrNotFound if it doesn't exist.
 func (s *MemoryStore) Get(key string) (model.FeatureFlag, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -41,6 +43,7 @@ func (s *MemoryStore) Get(key string) (model.FeatureFlag, error) {
 	return flag, nil
 }
 
+// List returns all stored feature flags.
 func (s *MemoryStore) List() []model.FeatureFlag {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -52,6 +55,7 @@ func (s *MemoryStore) List() []model.FeatureFlag {
 	return flags
 }
 
+// Update replaces an existing feature flag. Returns ErrNotFound if the key doesn't exist.
 func (s *MemoryStore) Update(flag model.FeatureFlag) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -63,6 +67,7 @@ func (s *MemoryStore) Update(flag model.FeatureFlag) error {
 	return nil
 }
 
+// Delete removes a feature flag by key. Returns ErrNotFound if the key doesn't exist.
 func (s *MemoryStore) Delete(key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

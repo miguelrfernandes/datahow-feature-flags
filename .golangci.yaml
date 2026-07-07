@@ -1,0 +1,58 @@
+version: "2"
+
+run:
+  timeout: 2m
+
+linters-settings:
+  nakedret:
+    max-func-lines: 0
+  revive:
+    severity: error
+    rules:
+      - name: errorf
+      - name: context-as-argument
+      - name: error-return
+      - name: increment-decrement
+      - name: indent-error-flow
+      - name: superfluous-else
+      - name: unreachable-code
+      - name: empty-lines
+      - name: early-return
+  gocritic:
+    enabled-tags:
+      - performance
+      - style
+      - experimental
+    disabled-checks:
+      - wrapperFunc
+      - typeDefFirst
+      - ifElseChain
+
+linters:
+  disable-all: true
+  enable:
+    # default
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    # style
+    - gocritic
+    - revive
+    # correctness
+    - errorlint
+    - nakedret
+    - unparam
+    - forcetypeassert
+    - noctx
+    - gosec
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/miguelrfernandes/datahow-feature-flags

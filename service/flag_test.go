@@ -12,6 +12,13 @@ func setup() *service.FlagService {
 	return service.NewFlagService(store.NewMemoryStore())
 }
 
+func mustCreateFlag(t *testing.T, svc *service.FlagService, req model.CreateFlagRequest) {
+	t.Helper()
+	if _, err := svc.Create(req); err != nil {
+		t.Fatalf("setup: Create failed: %v", err)
+	}
+}
+
 func TestCreate(t *testing.T) {
 	testCases := map[string]struct {
 		request     model.CreateFlagRequest
@@ -63,7 +70,7 @@ func TestCreate(t *testing.T) {
 func TestCreate_Duplicate(t *testing.T) {
 	// given
 	svc := setup()
-	svc.Create(model.CreateFlagRequest{Key: "dup", Name: "Dup"})
+	mustCreateFlag(t, svc, model.CreateFlagRequest{Key: "dup", Name: "Dup"})
 
 	// when
 	_, err := svc.Create(model.CreateFlagRequest{Key: "dup", Name: "Dup Again"})
@@ -93,7 +100,7 @@ func TestSetGlobal(t *testing.T) {
 			// given
 			svc := setup()
 			if tc.key == "toggle" {
-				svc.Create(model.CreateFlagRequest{Key: "toggle", Name: "Toggle", Enabled: false})
+				mustCreateFlag(t, svc, model.CreateFlagRequest{Key: "toggle", Name: "Toggle", Enabled: false})
 			}
 
 			// when
@@ -119,7 +126,7 @@ func TestSetGlobal(t *testing.T) {
 func TestSetUserOverride(t *testing.T) {
 	// given
 	svc := setup()
-	svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: false})
+	mustCreateFlag(t, svc, model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: false})
 
 	// when
 	flag, err := svc.SetUserOverride("feat", "alice", true)
@@ -136,8 +143,10 @@ func TestSetUserOverride(t *testing.T) {
 func TestRemoveUserOverride(t *testing.T) {
 	// given
 	svc := setup()
-	svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: false})
-	svc.SetUserOverride("feat", "alice", true)
+	mustCreateFlag(t, svc, model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: false})
+	if _, err := svc.SetUserOverride("feat", "alice", true); err != nil {
+		t.Fatalf("setup: SetUserOverride failed: %v", err)
+	}
 
 	// when
 	flag, err := svc.RemoveUserOverride("feat", "alice")
@@ -153,13 +162,12 @@ func TestRemoveUserOverride(t *testing.T) {
 
 func TestEvaluate(t *testing.T) {
 	testCases := map[string]struct {
-		globalEnabled  bool
-		userOverride   *bool // nil means no override set
-		overrideUser   string
-		evaluateUser   string
-		expectEnabled  bool
-		expectReason   string
-		expectNotFound bool
+		globalEnabled bool
+		userOverride  *bool // nil means no override set
+		overrideUser  string
+		evaluateUser  string
+		expectEnabled bool
+		expectReason  string
 	}{
 		"global only: flag enabled, no override": {
 			globalEnabled: true,
@@ -203,9 +211,11 @@ func TestEvaluate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// given
 			svc := setup()
-			svc.Create(model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: tc.globalEnabled})
+			mustCreateFlag(t, svc, model.CreateFlagRequest{Key: "feat", Name: "Feature", Enabled: tc.globalEnabled})
 			if tc.userOverride != nil {
-				svc.SetUserOverride("feat", tc.overrideUser, *tc.userOverride)
+				if _, err := svc.SetUserOverride("feat", tc.overrideUser, *tc.userOverride); err != nil {
+					t.Fatalf("setup: SetUserOverride failed: %v", err)
+				}
 			}
 
 			// when

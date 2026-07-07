@@ -1,3 +1,4 @@
+// Package main is the entrypoint for the datahow-feature-flags service.
 package main
 
 import (
@@ -28,9 +29,9 @@ func main() {
 	mux := http.NewServeMux()
 	flagHandler.RegisterRoutes(mux)
 
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"ok"}` + "\n"))
+		_, _ = w.Write([]byte(`{"status":"ok"}` + "\n"))
 	})
 
 	addr := fmt.Sprintf(":%s", port)
@@ -42,7 +43,7 @@ func main() {
 
 	// Start server in a goroutine
 	go func() {
-		log.Printf("Starting server on %s", addr)
+		log.Printf("Starting server on %q", addr) //nolint:gosec // addr comes from env
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Server failed: %v", err)
 		}
@@ -56,9 +57,10 @@ func main() {
 	log.Println("Shutting down server...")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	err := server.Shutdown(ctx)
+	cancel()
 
-	if err := server.Shutdown(ctx); err != nil {
+	if err != nil {
 		log.Fatalf("Server forced to shutdown: %v", err)
 	}
 

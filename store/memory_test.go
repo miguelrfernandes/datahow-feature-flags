@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -17,6 +18,13 @@ func newTestFlag(key string) model.FeatureFlag {
 		UserOverrides: make(map[string]bool),
 		CreatedAt:     now,
 		UpdatedAt:     now,
+	}
+}
+
+func mustCreate(t *testing.T, s *store.MemoryStore, flag model.FeatureFlag) {
+	t.Helper()
+	if err := s.Create(flag); err != nil {
+		t.Fatalf("setup: Create failed: %v", err)
 	}
 }
 
@@ -44,7 +52,7 @@ func TestMemoryStore_CreateDuplicate(t *testing.T) {
 	if err := s.Create(flag); err != nil {
 		t.Fatalf("first Create failed: %v", err)
 	}
-	if err := s.Create(flag); err != store.ErrAlreadyExists {
+	if err := s.Create(flag); !errors.Is(err, store.ErrAlreadyExists) {
 		t.Errorf("expected ErrAlreadyExists, got %v", err)
 	}
 }
@@ -53,7 +61,7 @@ func TestMemoryStore_GetNotFound(t *testing.T) {
 	s := store.NewMemoryStore()
 
 	_, err := s.Get("nonexistent")
-	if err != store.ErrNotFound {
+	if !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -61,14 +69,17 @@ func TestMemoryStore_GetNotFound(t *testing.T) {
 func TestMemoryStore_Update(t *testing.T) {
 	s := store.NewMemoryStore()
 	flag := newTestFlag("update-me")
-	s.Create(flag)
+	mustCreate(t, s, flag)
 
 	flag.Enabled = true
 	if err := s.Update(flag); err != nil {
 		t.Fatalf("Update failed: %v", err)
 	}
 
-	got, _ := s.Get("update-me")
+	got, err := s.Get("update-me")
+	if err != nil {
+		t.Fatalf("Get after update failed: %v", err)
+	}
 	if !got.Enabled {
 		t.Error("expected flag to be enabled after update")
 	}
@@ -78,7 +89,7 @@ func TestMemoryStore_UpdateNotFound(t *testing.T) {
 	s := store.NewMemoryStore()
 	flag := newTestFlag("ghost")
 
-	if err := s.Update(flag); err != store.ErrNotFound {
+	if err := s.Update(flag); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -86,14 +97,14 @@ func TestMemoryStore_UpdateNotFound(t *testing.T) {
 func TestMemoryStore_Delete(t *testing.T) {
 	s := store.NewMemoryStore()
 	flag := newTestFlag("delete-me")
-	s.Create(flag)
+	mustCreate(t, s, flag)
 
 	if err := s.Delete("delete-me"); err != nil {
 		t.Fatalf("Delete failed: %v", err)
 	}
 
 	_, err := s.Get("delete-me")
-	if err != store.ErrNotFound {
+	if !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expected ErrNotFound after delete, got %v", err)
 	}
 }
@@ -101,16 +112,16 @@ func TestMemoryStore_Delete(t *testing.T) {
 func TestMemoryStore_DeleteNotFound(t *testing.T) {
 	s := store.NewMemoryStore()
 
-	if err := s.Delete("ghost"); err != store.ErrNotFound {
+	if err := s.Delete("ghost"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 }
 
 func TestMemoryStore_List(t *testing.T) {
 	s := store.NewMemoryStore()
-	s.Create(newTestFlag("a"))
-	s.Create(newTestFlag("b"))
-	s.Create(newTestFlag("c"))
+	mustCreate(t, s, newTestFlag("a"))
+	mustCreate(t, s, newTestFlag("b"))
+	mustCreate(t, s, newTestFlag("c"))
 
 	flags := s.List()
 	if len(flags) != 3 {
